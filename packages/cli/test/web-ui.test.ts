@@ -153,6 +153,35 @@ describe("web UI", () => {
     )
   })
 
+  test("adds webFrame frame sources to the CSP header per request", async () => {
+    let frameSources: readonly string[] = ["http://127.0.0.1:8000/preview/"]
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const transform = yield* WebUi.handler({
+            assets: { "index.html": "<html><body>frame</body></html>" },
+            cspFrameSources: () => Effect.succeed(frameSources),
+          })
+          const http = yield* NodeHttpServer.make(createServer, { host: "127.0.0.1", port: 0 })
+          yield* http.serve(transform(Effect.succeed(HttpServerResponse.empty({ status: 404 }))))
+          const origin = HttpServer.formatAddress(http.address)
+          const csp = (pathname: string) =>
+            Effect.promise(async () => {
+              const response = await fetch(`${origin}${pathname}`)
+              await response.arrayBuffer()
+              return response.headers.get("content-security-policy")
+            })
+
+          expect(yield* csp("/")).toContain("frame-src 'self' blob: http://127.0.0.1:8000/preview/;")
+          frameSources = ["https://example.com/next/"]
+          expect(yield* csp("/")).toContain("frame-src 'self' blob: https://example.com/next/;")
+          expect(yield* csp("/")).not.toContain("http://127.0.0.1:8000/preview/")
+        }),
+      ).pipe(Effect.provide(NodeFileSystem.layer)),
+    )
+  })
+
   test("falls back from API routes to assets and the SPA index", async () => {
     const index = path.join(root, "index.html")
     const asset = path.join(root, "app.js")

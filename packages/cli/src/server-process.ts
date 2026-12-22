@@ -38,7 +38,7 @@ function cspSourcesForEntry(entry: string): string[] {
   }
 }
 
-function cspFrameSources(entries: readonly Entry[]): string[] {
+export function cspFrameSources(entries: readonly Entry[]): string[] {
   const allowList = Config.latest(entries, "webFrame")?.allowList ?? []
   return [...new Set(allowList.flatMap(cspSourcesForEntry))]
 }
@@ -233,7 +233,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         }),
       )
       if (server === undefined) return
-      frameSources = yield* Effect.cached(server.configEntries.pipe(Effect.map(cspFrameSources)))
+      frameSources = server.configEntries.pipe(Effect.map(cspFrameSources))
       if (registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
         const bound = NetAddress.formatIp(server.address.address)
         // A wildcard bind also listens on loopback, which is all the tunnel needs to reach.

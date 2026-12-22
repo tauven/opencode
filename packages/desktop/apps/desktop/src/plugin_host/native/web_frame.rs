@@ -10,18 +10,16 @@ use rune_psychoscript::NodeArgs;
 
 use crate::plugin_host::cx;
 
-/// `ui.webFrame` (`contract.json` `UiWebFrameProps`).
 pub fn node(a: &mut NodeArgs) -> Result<El, String> {
     let src = a.string("src").map(str::to_owned).ok_or_else(|| "ui.webFrame needs a src".to_owned())?;
     if parse_url(&src).is_none() {
         return Err("ui.webFrame src must be an http or https URL".into());
     }
     let title = a.string("title").unwrap_or("").to_owned();
-    // State identity: plugin + the node's own `key` (or its address when no key is given), so a re-render keeps
-    // the same iframe alive instead of reloading the page.
-    let key = a.string("key").map(str::to_owned).unwrap_or_else(|| src.clone());
+    // A render for the same plugin and key reuses its live iframe.
+    let frame_key = a.string("key").map(str::to_owned).unwrap_or_else(|| src.clone());
     let plugin = cx::rendering().map(|id| id.to_string()).unwrap_or_default();
-    let state_key = format!("{plugin}\0{key}");
+    let state_key = format!("{plugin}\0{frame_key}");
 
     #[cfg(target_arch = "wasm32")]
     {
@@ -29,7 +27,7 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
         let own_origin = web_sys::window()
             .and_then(|window| window.location().href().ok())
             .and_then(|href| parse_url(&href));
-        if !is_allowed(&src, &allow_list, own_origin.as_ref()) {
+        if !allow_list_permits(&src, &allow_list, own_origin.as_ref()) {
             return Ok(notice(a, "This address is not allowed."));
         }
         web::frame(&src, &title, state_key)
@@ -64,10 +62,9 @@ fn same_origin(a: &url::Url, b: &url::Url) -> bool {
         && a.port_or_known_default() == b.port_or_known_default()
 }
 
-/// Whether `src` matches one `webFrame.allowList` entry: same origin and, when the entry carries a
-/// path prefix, a path under it. An empty list allows nothing.
+/// Same origin and optional path prefix; the app's own origin never matches.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-fn is_allowed(src: &str, allow_list: &[String], own_origin: Option<&url::Url>) -> bool {
+fn allow_list_permits(src: &str, allow_list: &[String], own_origin: Option<&url::Url>) -> bool {
     let Some(src) = parse_url(src) else {
         return false;
     };
@@ -107,9 +104,10 @@ mod web {
         title: String,
     }
 
+    const MAX_LIVE_FRAMES: usize = 64;
+
     thread_local! {
-        /// Live frames by plugin and node key. Bounded: clearing the cache only drops the map's clone; an element
-        /// still on screen keeps its slot alive and draws the next render from a fresh entry.
+        /// Live frames by plugin and node key.
         static FRAMES: RefCell<HashMap<String, Frame>> = RefCell::new(HashMap::new());
     }
 
@@ -129,7 +127,8 @@ mod web {
                 }
                 return Ok(frame.view.clone());
             }
-            if map.len() >= 64 {
+            if map.len() >= MAX_LIVE_FRAMES {
+                // A mounted element keeps its own view clone and gets a fresh entry on its next render.
                 map.clear();
             }
             let iframe = create_iframe(src, title)?;

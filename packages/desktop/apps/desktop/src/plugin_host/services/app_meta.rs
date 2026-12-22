@@ -413,8 +413,7 @@ fn collect_config_options(config: &Value) -> (BTreeMap<String, Value>, Vec<Strin
     (merged, web_frame_allow_list)
 }
 
-/// Origins (optionally with a path prefix) plugins may load in `ui.webFrame`, from the cached global
-/// `webFrame.allowList`. Empty when unset: nothing is allowed by default.
+/// Origins (optionally with a path prefix) plugins may load in `ui.webFrame`; empty allows nothing.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub fn web_frame_allow_list() -> Vec<String> {
     SERVER_OPTIONS

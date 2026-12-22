@@ -23,7 +23,6 @@ import { parse, type ParseError } from "jsonc-parser"
 import fs from "node:fs"
 import path from "node:path"
 
-/** One global `webFrame.allowList` entry as CSP `frame-src` sources (http(s), no credentials). */
 function cspFrameSources(entry: string): string[] {
   const trimmed = entry.trim()
   if (!/^https?:\/\/[^\s;]+$/i.test(trimmed)) return []
@@ -41,7 +40,7 @@ function cspFrameSources(entry: string): string[] {
 }
 
 function globalCspFrameSources(configDir: string): string[] {
-  // Global config only: opencode.json then opencode.jsonc (which wins), then an explicit OPENCODE_CONFIG file.
+  // Later files win: opencode.jsonc over opencode.json, and an explicit OPENCODE_CONFIG over both.
   const files = [
     path.join(configDir, "opencode.json"),
     path.join(configDir, "opencode.jsonc"),

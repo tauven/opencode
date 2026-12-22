@@ -1,6 +1,6 @@
 {
   "$comment": "The OpenCode plugin contract: the single source of truth for TypeScript plugin declarations (plugins/opencode.d.ts), plugin.toml schema, API docs and the host's Rust decoders. Edit this file, then run `cargo run -p opencode-plugin-spec -- --write`. Type strings use the canonical contract DSL; `integer` is a whole number (JS `number`), `buffer` maps to `Uint8Array`, and `*Async` methods return `Promise<T>`.",
-  "contract": "1.23",
+  "contract": "1.24",
   "versioning": {
     "format": "MAJOR.MINOR",
     "rules": [
@@ -918,6 +918,10 @@
       { "name": "radius", "type": "number?", "doc": "Corner radius." },
       { "name": "controls", "type": "boolean?", "since": "1.14", "doc": "Draws native playback controls (play/pause, time, scrub bar, mute) over the video." },
       { "name": "poster", "type": "string?", "since": "1.14", "doc": "Optional poster image source (`Images.Load`) shown until the video renders or if it fails." }
+    ] },
+    { "name": "UiWebFrameProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.webFrame` props. The web client renders the address in a sandboxed `<iframe>` when it matches the global config's `webFrame.allowList`.", "fields": [
+      { "name": "src", "type": "string", "since": "1.24", "doc": "The page address. Only `http:` and `https:` URLs whose origin (optionally with a path prefix) is in `webFrame.allowList` are loaded." },
+      { "name": "title", "type": "string?", "since": "1.24", "doc": "The frame's accessible title." }
     ] },
     { "name": "SurfacePointerEvent", "kind": "record", "doc": "Pointer event delivered by `ui.surface` (`onPointerDown`, `onPointerMove`, `onPointerUp`).", "fields": [
       { "name": "kind", "type": "UiEventKind", "doc": "`pointer-down`, `pointer-move`, or `pointer-up`." },
@@ -3473,6 +3477,7 @@
     { "name": "icon", "category": "content", "sig": "((name: IconName, props: UiIconProps?) -> UiNode) & ((name: IconName, style: UiIconProps, props: UiIconProps) -> UiNode)", "props": "UiIconProps", "doc": "One of the app's icons." },
     { "name": "image", "category": "content", "sig": "((props: UiImageProps, fallback: (UiNode | { UiNode })?) -> UiNode) & ((style: UiImageProps, props: UiImageProps, fallback: (UiNode | { UiNode })?) -> UiNode)", "props": "UiImageProps", "doc": "An image the host holds, or loads from `src`. While it loads its box shows the `placeholder`; `fallback` takes its place when it fails (a site's letter in place of its icon)." },
     { "name": "video", "category": "content", "sig": "(props: UiVideoProps) -> UiNode", "props": "UiVideoProps", "doc": "A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls." },
+    { "name": "webFrame", "category": "content", "since": "1.24", "sig": "(props: UiWebFrameProps) -> UiNode", "props": "UiWebFrameProps", "doc": "An embedded web page in a sandboxed iframe. Loads only an address whose origin (optionally with a path prefix) is allowed by the global config's `webFrame.allowList`; the desktop client shows a placeholder." },
     { "name": "shader", "category": "content", "since": "1.22", "sig": "(props: UiShaderProps, children: { UiNode }?) -> UiNode", "props": "UiShaderProps", "doc": "Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`)." },
     { "name": "canvas", "category": "content", "since": "1.22", "sig": "((props: UiCanvasProps, children: { UiNode }?) -> UiNode)", "props": "UiCanvasProps", "doc": "A native GPU 2D vector canvas rendering declarative shapes (lines, polylines, polygons, rounded rects, circles/arcs, and SVG paths) with optional child overlay nodes and pointer/scroll callbacks." },
     { "name": "surface", "category": "content", "since": "1.14", "sig": "((props: UiSurfaceProps, fallback: UiNode?) -> UiNode) & ((style: UiSurfaceProps, props: UiSurfaceProps, fallback: UiNode?) -> UiNode)", "props": "UiSurfaceProps", "doc": "An interactive GPU framebuffer/media surface rendering an `Images` handle (including live `Images.UpdateRgba` streams) with normalized pointer, scroll, and keyboard input callbacks." },

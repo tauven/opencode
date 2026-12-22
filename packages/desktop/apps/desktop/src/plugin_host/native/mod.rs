@@ -21,6 +21,7 @@ pub mod perf;
 pub mod sidebar;
 pub mod terminal;
 pub mod tree;
+pub mod web_frame;
 
 use std::rc::Rc;
 
@@ -48,6 +49,7 @@ pub fn nodes() -> Vec<HostNode> {
         #[cfg(not(target_arch = "wasm32"))]
         ui_nodes::node_fn("embed", embeds::view),
         ui_nodes::node_fn("perfChart", perf::view),
+        ui_nodes::node_fn("webFrame", web_frame::node),
     ]
 }
 

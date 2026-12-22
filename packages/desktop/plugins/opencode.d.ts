@@ -1,4 +1,4 @@
-// OpenCode plugin contract 1.23: TypeScript ambient declarations for Psychoscript JS plugins.
+// OpenCode plugin contract 1.24: TypeScript ambient declarations for Psychoscript JS plugins.
 // Generated from crates/opencode-plugin-spec/contract.json by `cargo run -p opencode-plugin-spec -- --write`. Do not edit.
 // Type-check plugins with `tsc --noEmit -p plugins/tsconfig.json`.
 
@@ -2156,6 +2156,90 @@ interface UiVideoProps {
      * @since 1.14
      */
     poster?: string;
+}
+
+/** `ui.webFrame` props. The web client renders the address in a sandboxed `<iframe>` when it matches the global config's `webFrame.allowList`. */
+interface UiWebFrameProps {
+    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
+    key?: string;
+    /** Width. */
+    w?: UiSize;
+    /** Height. */
+    h?: UiSize;
+    /** Minimum width. */
+    minW?: number;
+    /** Minimum height. */
+    minH?: number;
+    /** Maximum width. */
+    maxW?: number;
+    /** Maximum height. */
+    maxH?: number;
+    /** Share of a stack's free space. */
+    grow?: number;
+    /** May shrink below its content size. */
+    shrink?: boolean;
+    /** Padding on every side. */
+    pad?: number;
+    /** Left and right padding. */
+    px?: number;
+    /** Top and bottom padding. */
+    py?: number;
+    /** Top padding. */
+    pt?: number;
+    /** Right padding. */
+    pr?: number;
+    /** Bottom padding. */
+    pb?: number;
+    /** Left padding. */
+    pl?: number;
+    /** Margin on every side. */
+    m?: number;
+    /** Left and right margin. */
+    mx?: number;
+    /** Top and bottom margin. */
+    my?: number;
+    /** Top margin. */
+    mt?: number;
+    /** Right margin. */
+    mr?: number;
+    /** Bottom margin. */
+    mb?: number;
+    /** Left margin. */
+    ml?: number;
+    /** Takes the node out of flow, at these offsets from its parent's edges. */
+    pin?: UiPin;
+    /** 0 to 1. */
+    opacity?: number;
+    /** The accessibility role. */
+    role?: Role;
+    /** The accessible name. */
+    label?: string;
+    /** A tooltip. */
+    help?: string;
+    /** Where the tooltip shows. Defaults to below. */
+    helpSide?: Side;
+    /**
+     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+     * @since 1.7
+     */
+    helpOpen?: boolean;
+    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
+    dir?: "ltr" | "rtl" | "auto";
+    /**
+     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+     * @since 1.10
+     */
+    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
+    /**
+     * The page address. Only `http:` and `https:` URLs whose origin (optionally with a path prefix) is in `webFrame.allowList` are loaded.
+     * @since 1.24
+     */
+    src: string;
+    /**
+     * The frame's accessible title.
+     * @since 1.24
+     */
+    title?: string;
 }
 
 /** Pointer event delivered by `ui.surface` (`onPointerDown`, `onPointerMove`, `onPointerUp`). */
@@ -14302,6 +14386,11 @@ interface UiLibrary {
     /** A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls. */
     video(props: UiVideoProps): UiNode;
     /**
+     * An embedded web page in a sandboxed iframe. Loads only an address whose origin (optionally with a path prefix) is allowed by the global config's `webFrame.allowList`; the desktop client shows a placeholder.
+     * @since 1.24
+     */
+    webFrame(props: UiWebFrameProps): UiNode;
+    /**
      * Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`).
      * @since 1.22
      */
@@ -14613,6 +14702,7 @@ declare namespace JSX {
         icon: UiIconProps & { children: IconName };
         image: UiImageProps & { children?: Child };
         video: UiVideoProps;
+        webFrame: UiWebFrameProps;
         shader: UiShaderProps & { children?: Child };
         canvas: UiCanvasProps & { children?: Child };
         surface: UiSurfaceProps & { children?: Child };
@@ -14705,6 +14795,7 @@ declare module "@opencode/ui" {
         type IconProps = UiIconProps;
         type ImageProps = UiImageProps;
         type VideoProps = UiVideoProps;
+        type WebFrameProps = UiWebFrameProps;
         type ShaderProps = UiShaderProps;
         type CanvasProps = UiCanvasProps;
         type SurfaceProps = UiSurfaceProps;
@@ -14791,6 +14882,7 @@ declare module "@rune/ui" {
         type IconProps = UiIconProps;
         type ImageProps = UiImageProps;
         type VideoProps = UiVideoProps;
+        type WebFrameProps = UiWebFrameProps;
         type ShaderProps = UiShaderProps;
         type CanvasProps = UiCanvasProps;
         type SurfaceProps = UiSurfaceProps;

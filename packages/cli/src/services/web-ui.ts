@@ -8,6 +8,8 @@ export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
   readonly assets?: AssetMap
   readonly brotli?: BrotliMap
   readonly immutable?: boolean
+  /** Origins (with optional path prefixes) plugins may embed via `ui.webFrame`, from the global `webFrame.allowList`. */
+  readonly frameOrigins?: readonly string[]
 }) {
   const fileSystem = yield* FileSystem.FileSystem
   const assets = options?.assets
@@ -36,7 +38,14 @@ export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
         )
       return yield* assets.pipe(
         Effect.flatMap((loaded) =>
-          serveUI(request, url, loaded.files, loaded.brotli, loaded.immutable ? etags : undefined),
+          serveUI(
+            request,
+            url,
+            loaded.files,
+            loaded.brotli,
+            loaded.immutable ? etags : undefined,
+            options?.frameOrigins ?? [],
+          ),
         ),
       )
     })
@@ -48,6 +57,7 @@ function serveUI(
   assets: AssetMap,
   brotli: BrotliMap | undefined,
   etags: Map<string, string> | undefined,
+  frameOrigins: readonly string[],
 ) {
   const key = url.pathname.replace(/^\//, "")
   // A browser that takes brotli gets the embedded bytes as they are, so the server decompresses nothing. The HTML stays
@@ -69,8 +79,8 @@ function serveUI(
     "cache-control": "no-cache",
     etag,
     "content-security-policy": html
-      ? cspForHtml(typeof file === "string" ? file : Buffer.from(file).toString())
-      : csp(),
+      ? cspForHtml(typeof file === "string" ? file : Buffer.from(file).toString(), frameOrigins)
+      : csp("", frameOrigins),
     "x-content-type-options": "nosniff",
     ...(!html && brotli?.[name] !== undefined ? { vary: "accept-encoding" } : {}),
     ...(encoded ? { "content-encoding": "br" } : {}),
@@ -177,15 +187,16 @@ function isRouteNotFound(error: unknown) {
 // Artifact previews render HTML and PDF files from blob: URLs; without frame-src and object-src they fall back to
 // default-src 'self' and are blocked. On password-protected servers media elements cannot carry the Authorization
 // header, so video and audio load through the authenticated API into blob: URLs and need media-src blob:.
-function csp(hash = "") {
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${hash ? ` 'sha256-${hash}'` : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src * data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:`
+function csp(hash = "", frameOrigins: readonly string[] = []) {
+  const frames = ["'self'", "blob:", ...frameOrigins].join(" ")
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${hash ? ` 'sha256-${hash}'` : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src * data: blob:; worker-src 'self' blob:; frame-src ${frames}; object-src 'self' blob:`
 }
 
-function cspForHtml(body: string) {
+function cspForHtml(body: string, frameOrigins: readonly string[] = []) {
   const match = body.match(
     /<script\b(?![^>]*\bsrc\s*=)[^>]*\bid=(["'])oc-theme-preload-script\1[^>]*>([\s\S]*?)<\/script>/i,
   )
-  return csp(match ? createHash("sha256").update(match[2]).digest("base64") : "")
+  return csp(match ? createHash("sha256").update(match[2]).digest("base64") : "", frameOrigins)
 }
 
 export * as WebUi from "./web-ui"

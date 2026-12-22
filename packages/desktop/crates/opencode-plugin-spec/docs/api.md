@@ -1,4 +1,4 @@
-# OpenCode plugin API reference (contract 1.23)
+# OpenCode plugin API reference (contract 1.24)
 
 > Generated from crates/opencode-plugin-spec/contract.json by `cargo run -p opencode-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -6,7 +6,7 @@ Contents: [Versioning](#versioning) · [Modules and globals](#modules-and-global
 
 ## Versioning
 
-Contract versions are `MAJOR.MINOR`. This is contract `1.23`.
+Contract versions are `MAJOR.MINOR`. This is contract `1.24`.
 
 - A plugin names the contract it targets in plugin.toml: `contract = "1.0"`.
 - Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.
@@ -819,6 +819,7 @@ OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, 
 | `ui.icon((name: IconName, props?: UiIconProps) => UiNode) & ((name: IconName, style: UiIconProps, props: UiIconProps) => UiNode)` | content | [`UiIconProps`](#uiiconprops) | One of the app's icons. |
 | `ui.image((props: UiImageProps, fallback?: UiNode \| UiNode[]) => UiNode) & ((style: UiImageProps, props: UiImageProps, fallback?: UiNode \| UiNode[]) => UiNode)` | content | [`UiImageProps`](#uiimageprops) | An image the host holds, or loads from `src`. While it loads its box shows the `placeholder`; `fallback` takes its place when it fails (a site's letter in place of its icon). |
 | `ui.video(props: UiVideoProps) => UiNode` | content | [`UiVideoProps`](#uivideoprops) | A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls. |
+| `ui.webFrame(props: UiWebFrameProps) => UiNode` | content | [`UiWebFrameProps`](#uiwebframeprops) | An embedded web page in a sandboxed iframe. Loads only an address whose origin (optionally with a path prefix) is allowed by the global config's `webFrame.allowList`; the desktop client shows a placeholder. Since 1.24. |
 | `ui.shader(props: UiShaderProps, children?: UiNode[]) => UiNode` | content | [`UiShaderProps`](#uishaderprops) | Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`). Since 1.22. |
 | `ui.canvas(props: UiCanvasProps, children?: UiNode[]) => UiNode` | content | [`UiCanvasProps`](#uicanvasprops) | A native GPU 2D vector canvas rendering declarative shapes (lines, polylines, polygons, rounded rects, circles/arcs, and SVG paths) with optional child overlay nodes and pointer/scroll callbacks. Since 1.22. |
 | `ui.surface((props: UiSurfaceProps, fallback?: UiNode) => UiNode) & ((style: UiSurfaceProps, props: UiSurfaceProps, fallback?: UiNode) => UiNode)` | content | [`UiSurfaceProps`](#uisurfaceprops) | An interactive GPU framebuffer/media surface rendering an `Images` handle (including live `Images.UpdateRgba` streams) with normalized pointer, scroll, and keyboard input callbacks. Since 1.14. |
@@ -2418,6 +2419,17 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `radius` | `number \| undefined` | Corner radius. |
 | `controls` | `boolean \| undefined` | Draws native playback controls (play/pause, time, scrub bar, mute) over the video. Since 1.14. |
 | `poster` | `string \| undefined` | Optional poster image source (`Images.Load`) shown until the video renders or if it fails. Since 1.14. |
+
+### UiWebFrameProps
+
+`ui.webFrame` props. The web client renders the address in a sandboxed `<iframe>` when it matches the global config's `webFrame.allowList`.
+
+Also takes every field of [`UiLayoutProps`](#uilayoutprops).
+
+| Field | Type | Description |
+|---|---|---|
+| `src` | `string` | The page address. Only `http:` and `https:` URLs whose origin (optionally with a path prefix) is in `webFrame.allowList` are loaded. Since 1.24. |
+| `title` | `string \| undefined` | The frame's accessible title. Since 1.24. |
 
 ### SurfacePointerEvent
 

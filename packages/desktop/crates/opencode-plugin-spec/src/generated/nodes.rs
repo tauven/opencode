@@ -29,6 +29,8 @@ string_enum! {
         Image = "image",
         /// A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls.
         Video = "video",
+        /// An embedded web page in a sandboxed iframe. Loads only an address whose origin (optionally with a path prefix) is allowed by the global config's `webFrame.allowList`; the desktop client shows a placeholder.
+        WebFrame = "webFrame",
         /// Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`).
         Shader = "shader",
         /// A native GPU 2D vector canvas rendering declarative shapes (lines, polylines, polygons, rounded rects, circles/arcs, and SVG paths) with optional child overlay nodes and pointer/scroll callbacks.
@@ -154,7 +156,7 @@ impl NodeKind {
     pub fn category(self) -> NodeCategory {
         match self {
             Self::Box | Self::Row | Self::Col | Self::Frame | Self::Spacer | Self::Divider | Self::Listbox | Self::Option | Self::SplitPane => NodeCategory::Layout,
-            Self::Text | Self::Rich | Self::Icon | Self::Image | Self::Video | Self::Shader | Self::Canvas | Self::Surface | Self::Metric | Self::Shimmer | Self::Keybind | Self::ProgressCircle | Self::ProgressBar | Self::Table | Self::Tree | Self::Chart => NodeCategory::Content,
+            Self::Text | Self::Rich | Self::Icon | Self::Image | Self::Video | Self::WebFrame | Self::Shader | Self::Canvas | Self::Surface | Self::Metric | Self::Shimmer | Self::Keybind | Self::ProgressCircle | Self::ProgressBar | Self::Table | Self::Tree | Self::Chart => NodeCategory::Content,
             Self::Button | Self::IconButton | Self::Switch | Self::Checkbox | Self::Radio | Self::Field | Self::Select | Self::Segmented | Self::Loader | Self::Tabs | Self::Collapsible | Self::Slider | Self::ServerIndicator | Self::Pill | Self::Badge | Self::SettingsRow | Self::SettingsList | Self::FlyoutRow | Self::DialogHeader | Self::Tooltip | Self::DragItem | Self::DropZone => NodeCategory::Control,
             Self::Code | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi | Self::Embed | Self::PerfChart => NodeCategory::Native,
         }
@@ -176,6 +178,7 @@ impl NodeKind {
             Self::Icon => &UI_ICON_PROPS,
             Self::Image => &UI_IMAGE_PROPS,
             Self::Video => &UI_VIDEO_PROPS,
+            Self::WebFrame => &UI_WEB_FRAME_PROPS,
             Self::Shader => &UI_SHADER_PROPS,
             Self::Canvas => &UI_CANVAS_PROPS,
             Self::Surface => &UI_SURFACE_PROPS,
@@ -232,7 +235,7 @@ impl NodeKind {
 }
 
 static PACKED_PROPS: PackedProps = PackedProps {
-    pool: "UiBadgePropstextvarianticonmonostandardhighContrastUiBoxPropsgapalignUiAlignjustifyUiJustifycenterwrapcolsaspectfillgradientColorangleradialcxcyhoverpressselectedborderborderWidthoutlineoutlineWidthradiuscornersnumbershadowElevationraiseclipscrollYscrollXstickBottomdragAxisfocusabledisabledonPressmenuTriggeronMiddlePressonHoveronScrollonDragonLinkhoverTransitionhoverGrouphoverGroupColorrevealOnHoverscalerotateoriginUiPointoffsetpressScalepressOffsetbounceloopenterexitlayoutmatchedmatchedCropcolorUiBrowserSurfacePropsareaWidthareaHeighttabBrowserTabfocusedUiButtonPropsButtonVariantsizeControlSizeloadingpressedautofocusfocusReturnUiCanvasPropsviewBoxshapesCanvasOpcrisponPointerDownonPointerMoveonPointerUpUiChartPropskindlabelsstringseriesUiChartSeriesrangehorizontalhoveredIndexheightUiCheckboxPropsdescriptioncheckedindeterminatesurfacepresentationonChangeUiCodePropscontentlanguagelineNumbersmaxLinesUiCodeViewPropsdocCodeDocumentlineWrapshowLineNumbersrevealLineUiCollapsiblePropstitleopenbadgearrowghostonToggleUiDialogHeaderPropshideClosecloseLabelwrapTitleUiDiffViewPropsdiffDiffDocumentmodeDiffModeexpandfilelistUiDividerPropsverticalUiDragItemPropsgroupdatalabelonDragStartonDragEndUiDropZonePropsonDragOveronDropUiEmbedPropsembedUiFieldPropseditorEditorplaceholderinvalidsecurereadOnlymultilineFieldVariantclearablefocusDownkeysonSubmitonPasteUiFileTreePropstreeFileTreeModelallowedkindsfilterselectedPathhighlightedPathonSelectonContextMenunarrowwidthUiFlyoutRowPropsdetailpopoverpropsalertsideSideUiFramePropsdirectionUiDirectionborderSidesfocusGrouponKeystickyToponFileDropUiGenUiPropssourcestreamingUiIconButtonPropsexpandedkeybindUiIconPropstoneTonespinessentialUiImagePropsimageImageIdsrcfitImageFitfadeInpreviewUiKeybindPropscommandUiLayoutPropskeywhminWminHmaxWmaxHgrowshrinkpadpxpyptprpbplmmxmymtmrmbmlpinUiPinopacityroleRolehelphelpSidehelpOpendircursorUiListboxPropsUiLoaderPropsUiMarkdownPropslineHeighthighlightsstring | MarkdownHighlightselectableUiMetricPropsvaluetabularanimateweightFontWeighttrackingUiOfficePagesPropsdocumentOfficeDocumentOfficePagesLabelsUiOfficeSheetPropsOfficeSheetLabelsUiOpenInButtonPropspathUiOptionPropsUiPanelSidebarPropsidminWidthmaxWidthlockedUiPerfChartPropsPerfChartKindstageModeceilMsstrokeWidthculpritKeyUiPillPropsUiProgressBarPropsmaxUiProgressCirclePropspercentageappearanceProgressAppearancetrackoverlayprogressUiRadioPropsUiSegmentedPropsitemsUiSegmentedItemshowLabelsUiSelectPropsoptionsUiSelectOptionUiServerIndicatorPropshealthServerHealthauthconnectingUiSettingsListPropscatalogUiSettingsRowPropsUiShaderPropsshaderuniformsuniformIdtextures(ImageId | string | ShaderTextureRef)clockpendingShaderPendingColorFilterSpecUiSliderPropsminstepshowValueUiSpacerPropsUiSplitPanePropsSplitDirectionminSizemaxSizeonResizeUiSurfacePropsonKeyDownonKeyUpcaptureKeysUiSwitchPropsUiTablePropscolumnsUiTableColumnrows{ [string]: any }rowKeysortKeysortDirselectedKeystickyHeaderstripedcompactonSortonRowPressUiTabsPropsUiTabItemUiTerminalSurfacePropssessionPtySessionfontFamilyfontSizesessionIdUiTerminalTabLabelPropsUiTextPropsnoWraptruncatefadeOuttextAlignAlignUiTooltipPropsUiTreePropsTreeNodeSpecselectedIdexpandedIdsindentUiVideoPropsvideoVideoIdplayingmutedvolumecontrolsposterUiVirtualListPropscountestimatedRowHeightversionrowVersionsMemoVersionrenderRowonVisibleRowsscrollToIndex",
+    pool: "UiBadgePropstextvarianticonmonostandardhighContrastUiBoxPropsgapalignUiAlignjustifyUiJustifycenterwrapcolsaspectfillgradientColorangleradialcxcyhoverpressselectedborderborderWidthoutlineoutlineWidthradiuscornersnumbershadowElevationraiseclipscrollYscrollXstickBottomdragAxisfocusabledisabledonPressmenuTriggeronMiddlePressonHoveronScrollonDragonLinkhoverTransitionhoverGrouphoverGroupColorrevealOnHoverscalerotateoriginUiPointoffsetpressScalepressOffsetbounceloopenterexitlayoutmatchedmatchedCropcolorUiBrowserSurfacePropsareaWidthareaHeighttabBrowserTabfocusedUiButtonPropsButtonVariantsizeControlSizeloadingpressedautofocusfocusReturnUiCanvasPropsviewBoxshapesCanvasOpcrisponPointerDownonPointerMoveonPointerUpUiChartPropskindlabelsstringseriesUiChartSeriesrangehorizontalhoveredIndexheightUiCheckboxPropsdescriptioncheckedindeterminatesurfacepresentationonChangeUiCodePropscontentlanguagelineNumbersmaxLinesUiCodeViewPropsdocCodeDocumentlineWrapshowLineNumbersrevealLineUiCollapsiblePropstitleopenbadgearrowghostonToggleUiDialogHeaderPropshideClosecloseLabelwrapTitleUiDiffViewPropsdiffDiffDocumentmodeDiffModeexpandfilelistUiDividerPropsverticalUiDragItemPropsgroupdatalabelonDragStartonDragEndUiDropZonePropsonDragOveronDropUiEmbedPropsembedUiFieldPropseditorEditorplaceholderinvalidsecurereadOnlymultilineFieldVariantclearablefocusDownkeysonSubmitonPasteUiFileTreePropstreeFileTreeModelallowedkindsfilterselectedPathhighlightedPathonSelectonContextMenunarrowwidthUiFlyoutRowPropsdetailpopoverpropsalertsideSideUiFramePropsdirectionUiDirectionborderSidesfocusGrouponKeystickyToponFileDropUiGenUiPropssourcestreamingUiIconButtonPropsexpandedkeybindUiIconPropstoneTonespinessentialUiImagePropsimageImageIdsrcfitImageFitfadeInpreviewUiKeybindPropscommandUiLayoutPropskeywhminWminHmaxWmaxHgrowshrinkpadpxpyptprpbplmmxmymtmrmbmlpinUiPinopacityroleRolehelphelpSidehelpOpendircursorUiListboxPropsUiLoaderPropsUiMarkdownPropslineHeighthighlightsstring | MarkdownHighlightselectableUiMetricPropsvaluetabularanimateweightFontWeighttrackingUiOfficePagesPropsdocumentOfficeDocumentOfficePagesLabelsUiOfficeSheetPropsOfficeSheetLabelsUiOpenInButtonPropspathUiOptionPropsUiPanelSidebarPropsidminWidthmaxWidthlockedUiPerfChartPropsPerfChartKindstageModeceilMsstrokeWidthculpritKeyUiPillPropsUiProgressBarPropsmaxUiProgressCirclePropspercentageappearanceProgressAppearancetrackoverlayprogressUiRadioPropsUiSegmentedPropsitemsUiSegmentedItemshowLabelsUiSelectPropsoptionsUiSelectOptionUiServerIndicatorPropshealthServerHealthauthconnectingUiSettingsListPropscatalogUiSettingsRowPropsUiShaderPropsshaderuniformsuniformIdtextures(ImageId | string | ShaderTextureRef)clockpendingShaderPendingColorFilterSpecUiSliderPropsminstepshowValueUiSpacerPropsUiSplitPanePropsSplitDirectionminSizemaxSizeonResizeUiSurfacePropsonKeyDownonKeyUpcaptureKeysUiSwitchPropsUiTablePropscolumnsUiTableColumnrows{ [string]: any }rowKeysortKeysortDirselectedKeystickyHeaderstripedcompactonSortonRowPressUiTabsPropsUiTabItemUiTerminalSurfacePropssessionPtySessionfontFamilyfontSizesessionIdUiTerminalTabLabelPropsUiTextPropsnoWraptruncatefadeOuttextAlignAlignUiTooltipPropsUiTreePropsTreeNodeSpecselectedIdexpandedIdsindentUiVideoPropsvideoVideoIdplayingmutedvolumecontrolsposterUiVirtualListPropscountestimatedRowHeightversionrowVersionsMemoVersionrenderRowonVisibleRowsscrollToIndexUiWebFrameProps",
     prop_name_off: &[
         12, 16, 23, 27, 31, 39, 61, 64, 76, 92, 98, 102, 106, 112, 116, 129, 134, 140, 142, 144,
         149, 154, 162, 168, 179, 186, 198, 204, 217, 232, 237, 241, 248, 255, 266, 274, 283, 291, 298, 309,
@@ -255,7 +258,7 @@ static PACKED_PROPS: PackedProps = PackedProps {
         283, 857, 2852, 2872, 2893, 2899, 2906, 2913, 2924, 2936, 2943, 2950, 2956, 2409, 1991, 16, 587, 857, 3008, 3025,
         3035, 554, 1464, 786, 1458, 3043, 3008, 991, 154, 587, 2010, 1922, 2026, 496, 27, 1996, 98, 3086, 3092, 3100,
         1968, 3107, 902, 343, 374, 389, 1508, 64, 61, 996, 283, 2409, 3158, 3168, 3179, 1437, 1015, 3197, 1708, 3209,
-        3216, 459, 3221, 1711, 198, 3227, 3235, 3259, 3264, 3282, 3289, 241, 3311, 2893, 61, 3320, 329, 3333,
+        3216, 459, 3221, 1711, 198, 3227, 3235, 3259, 3264, 3282, 3289, 241, 3311, 2893, 61, 3320, 329, 3333, 1708, 991,
     ],
     prop_name_len: &[
         4, 7, 4, 4, 8, 12, 3, 5, 7, 6, 4, 4, 6, 4, 8, 5, 6, 2, 2, 5,
@@ -279,7 +282,7 @@ static PACKED_PROPS: PackedProps = PackedProps {
         8, 8, 7, 4, 6, 7, 7, 11, 12, 7, 7, 6, 10, 5, 5, 7, 4, 8, 7, 10,
         8, 7, 5, 6, 6, 9, 7, 5, 8, 4, 6, 10, 8, 5, 4, 7, 4, 6, 8, 7,
         10, 9, 8, 6, 15, 13, 4, 5, 3, 4, 8, 5, 10, 11, 6, 8, 8, 5, 3, 7,
-        5, 4, 6, 3, 6, 8, 6, 5, 18, 7, 11, 7, 9, 6, 3, 13, 8, 13,
+        5, 4, 6, 3, 6, 8, 6, 5, 18, 7, 11, 7, 9, 6, 3, 13, 8, 13, 3, 5,
     ],
     prop_tag_req: &[
         130, 16, 2, 3, 3, 3, 0, 7, 7, 3, 3, 1, 0, 4, 14, 0, 0, 0, 0, 4,
@@ -303,7 +306,7 @@ static PACKED_PROPS: PackedProps = PackedProps {
         3, 8, 142, 142, 2, 2, 16, 2, 3, 3, 3, 8, 8, 142, 130, 16, 16, 8, 12, 2,
         0, 3, 0, 0, 3, 2, 140, 130, 3, 0, 7, 0, 0, 4, 3, 3, 3, 3, 3, 3,
         3, 7, 1, 8, 4, 3, 7, 7, 0, 3, 3, 142, 2, 14, 0, 8, 8, 12, 2, 3,
-        3, 3, 0, 7, 0, 3, 2, 129, 128, 134, 14, 3, 137, 9, 0, 8, 8, 1,
+        3, 3, 0, 7, 0, 3, 2, 129, 128, 134, 14, 3, 137, 9, 0, 8, 8, 1, 130, 2,
     ],
     prop_ty_idx: &[
         255, 255, 255, 255, 255, 255, 255, 0, 1, 255, 255, 255, 255, 255, 2, 255, 255, 255, 255, 255,
@@ -327,7 +330,7 @@ static PACKED_PROPS: PackedProps = PackedProps {
         255, 255, 39, 40, 255, 255, 255, 255, 255, 255, 255, 255, 255, 41, 255, 255, 255, 255, 42, 255,
         255, 255, 255, 255, 255, 255, 42, 255, 255, 255, 26, 255, 255, 255, 255, 255, 255, 255, 255, 255,
         255, 43, 255, 255, 255, 255, 18, 43, 255, 255, 255, 44, 255, 10, 255, 255, 255, 45, 255, 255,
-        255, 255, 255, 22, 255, 255, 255, 255, 255, 255, 46, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 22, 255, 255, 255, 255, 255, 255, 46, 255, 255, 255, 255, 255, 255, 255, 255, 255,
     ],
     ty_off: &[
         69, 83, 124, 211, 223, 419, 544, 574, 591, 662, 734, 746, 928, 1089, 1105, 1264, 1311, 1379, 1512, 1537,
@@ -343,22 +346,25 @@ static PACKED_PROPS: PackedProps = PackedProps {
         0, 51, 501, 561, 636, 712, 792, 865, 910, 973, 1023, 1070, 1127, 1149, 1198, 1229, 1246, 1360, 1469, 1516,
         1593, 1620, 1652, 1684, 1735, 1756, 1880, 1894, 1907, 1978, 2034, 2091, 2126, 2149, 2162, 2205, 2270, 2281, 2302, 2381,
         2393, 2439, 2473, 2527, 2553, 2571, 2692, 2721, 2734, 2786, 2827, 2840, 2966, 2986, 3052, 3075, 3121, 3135, 3185, 3241,
+        3346,
     ],
     spec_name_len: &[
         12, 10, 21, 13, 13, 12, 15, 11, 15, 18, 19, 15, 14, 15, 15, 12, 12, 15, 16, 12,
         12, 17, 11, 12, 14, 13, 14, 13, 15, 13, 18, 18, 19, 13, 19, 16, 11, 18, 21, 12,
         16, 13, 22, 19, 18, 13, 13, 13, 16, 14, 13, 12, 11, 22, 23, 11, 14, 11, 12, 18,
+        15,
     ],
     spec_base: &[
         25, 25, 25, 25, 1, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 1,
         25, 25, 25, 25, 25, 255, 19, 25, 25, 25, 25, 25, 25, 19, 25, 25, 25, 25, 25, 25,
         25, 25, 25, 25, 25, 1, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25,
+        25,
     ],
     spec_start: &[
         0, 6, 62, 66, 77, 84, 92, 100, 105, 109, 117, 123, 129, 131, 137, 141, 144, 161, 171, 179,
         188, 190, 202, 209, 216, 218, 250, 250, 251, 258, 267, 269, 271, 272, 273, 278, 283, 288, 294, 301,
         308, 312, 317, 320, 322, 325, 332, 341, 341, 346, 359, 362, 373, 378, 386, 389, 406, 411, 417, 427,
-        438,
+        438, 440,
     ],
     unpacked: std::sync::OnceLock::new(),
 };
@@ -542,3 +548,6 @@ pub static UI_VIDEO_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 58);
 
 /// `UiVirtualListProps`.
 pub static UI_VIRTUAL_LIST_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 59);
+
+/// `UiWebFrameProps`.
+pub static UI_WEB_FRAME_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 60);

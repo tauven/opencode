@@ -21,6 +21,7 @@ import { ConfigReference } from "./config/reference.js"
 import { ConfigWebSearch } from "./config/websearch.js"
 import { ConfigToolOutput } from "./config/tool-output.js"
 import { ConfigWatcher } from "./config/watcher.js"
+import { ConfigWebFrame } from "./config/web-frame.js"
 import { ConfigWarming } from "./config/warming.js"
 import { ConfigWorktree } from "./config/worktree.js"
 
@@ -121,6 +122,10 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   identities: Schema.Record(Schema.String, ConfigIdentity.Info).pipe(optional).annotate({
     description:
       "Named ways to get a token from a company identity provider, which providers and remote MCP servers name in `identity`.",
+  }),
+  webFrame: ConfigWebFrame.Info.pipe(optional).annotate({
+    description:
+      "Embedded web frames in plugins: the origins plugins may load in ui.webFrame. Only the global config counts.",
   }),
   experimental: ConfigExperimental.Info.pipe(optional),
 }) {}

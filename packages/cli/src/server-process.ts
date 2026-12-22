@@ -19,6 +19,51 @@ import { ServiceRegistration } from "./services/service-registration"
 import { RemoteTunnel } from "./services/remote-tunnel"
 import { WebUi } from "./services/web-ui"
 import { databasePath } from "./database-path"
+import { parse, type ParseError } from "jsonc-parser"
+import fs from "node:fs"
+import path from "node:path"
+
+/** Global-only `webFrame.allowList`: http(s) addresses without credentials, as CSP `frame-src` sources. */
+function frameSources(entry: string): string[] {
+  const trimmed = entry.trim()
+  if (!/^https?:\/\/[^\s;]+$/i.test(trimmed)) return []
+  try {
+    const url = new URL(trimmed)
+    if (url.username || url.password || url.search || url.hash) return []
+    if (url.protocol !== "http:" && url.protocol !== "https:") return []
+    if (url.pathname === "/") return [url.origin]
+    const base = `${url.origin}${url.pathname}`
+    // CSP matches a path exactly unless it ends in `/`, while the node accepts a path prefix; list both.
+    return url.pathname.endsWith("/") ? [base] : [base, `${base}/`]
+  } catch {
+    return []
+  }
+}
+
+function globalWebFrameOrigins(configDir: string): string[] {
+  // Global config only: opencode.json then opencode.jsonc (which wins), then an explicit OPENCODE_CONFIG file.
+  const files = [
+    path.join(configDir, "opencode.json"),
+    path.join(configDir, "opencode.jsonc"),
+    process.env.OPENCODE_CONFIG,
+  ].filter((file): file is string => !!file)
+  let allowList: string[] = []
+  for (const file of files) {
+    let text: string
+    try {
+      text = fs.readFileSync(file, "utf8")
+    } catch {
+      continue
+    }
+    const errors: ParseError[] = []
+    const doc = parse(text, errors, { allowTrailingComma: true }) as { webFrame?: { allowList?: unknown } } | undefined
+    if (errors.length || !doc || typeof doc !== "object") continue
+    if (doc.webFrame === undefined) continue
+    const list = doc.webFrame.allowList
+    allowList = Array.isArray(list) ? list.filter((value): value is string => typeof value === "string") : []
+  }
+  return [...new Set(allowList.flatMap(frameSources))]
+}
 
 export type Mode = "default" | "service" | "stdio"
 
@@ -97,7 +142,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             : randomBytes(32).toString("base64url")
       if (!password) return yield* Effect.fail(new Error("Missing server password"))
       const instanceID = randomUUID()
-      const transform = yield* WebUi.handler()
+      const transform = yield* WebUi.handler({ frameOrigins: globalWebFrameOrigins(global.config) })
       const remote = { urls: [] as ReadonlyArray<string> }
       const launch = start(
         {

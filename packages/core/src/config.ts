@@ -37,6 +37,13 @@ export function latest<K extends keyof Info>(entries: readonly Entry[], key: K):
     ?.info[key]
 }
 
+// Project and remote config documents must not grant plugin web frames: a cloned repository could otherwise
+// allow its own origin. Only local user sources (global, explicit, inline, managed) carry `webFrame`.
+function withoutWebFrame(entry: Entry): Entry {
+  if (entry.type !== "document" || entry.info.webFrame === undefined) return entry
+  return new Document({ ...entry, info: new Info({ ...entry.info, webFrame: undefined }) })
+}
+
 /** Parses an inline JSON/JSONC config string into a Document without filesystem or Location services. */
 export function parseInline(text: string): Option.Option<Document> {
   const errors: ParseError[] = []
@@ -337,7 +344,9 @@ export const layer = (options?: Options) =>
         const references = new Set<string>()
         const direct = yield* Effect.forEach(sources.direct, (filepath) => loadFile(filepath, references)).pipe(
           Effect.orDie,
-          Effect.map((entries) => entries.filter((entry): entry is Document => entry !== undefined)),
+          Effect.map((entries) =>
+            entries.filter((entry): entry is Document => entry !== undefined).map(withoutWebFrame),
+          ),
         )
 
         const explicit = sources.explicit
@@ -399,7 +408,7 @@ export const layer = (options?: Options) =>
           (root) => loadDirectory(root.path, references),
         ).pipe(
           Effect.orDie,
-          Effect.map((entries) => entries.flat()),
+          Effect.map((entries) => entries.flat().map(withoutWebFrame)),
         )
         const lockdown = ManagedPolicy.statements(managedPolicies)
         const integrated = yield* Effect.forEach(integrations.values(), (document) =>
@@ -424,8 +433,8 @@ export const layer = (options?: Options) =>
         )
         const below = [
           ...managedPolicies,
-          ...integrated.map((result) => result.document),
-          ...wellknownDocuments.flat(),
+          ...integrated.map((result) => result.document).map(withoutWebFrame),
+          ...wellknownDocuments.flat().map(withoutWebFrame),
           ...globalSupplementary,
           ...explicit,
           ...direct,
@@ -443,7 +452,12 @@ export const layer = (options?: Options) =>
           integrationResults: new Map(integrated.map((result) => [result.document.integrationID, result])),
           configs: [
             ...below,
-            ...(overlay?.present ? yield* loadDirectory(overlay.path, references).pipe(Effect.orDie) : []),
+            ...(overlay?.present
+              ? yield* loadDirectory(overlay.path, references).pipe(
+                  Effect.orDie,
+                  Effect.map((entries) => entries.map(withoutWebFrame)),
+                )
+              : []),
             ...above,
           ],
           sources: effective,

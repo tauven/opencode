@@ -365,6 +365,7 @@ pub fn workspace_removed_since(after_seq: u64) -> (u64, Vec<(String, String)>) {
 struct ServerOptions {
     content_id: u64,
     values: BTreeMap<String, Value>,
+    web_frame_allow_list: Vec<String>,
 }
 
 static SERVER_OPTIONS: OnceLock<Mutex<ServerOptions>> = OnceLock::new();
@@ -394,14 +395,38 @@ pub fn invalidate_local_options() {
     }
 }
 
-fn collect_config_options(config: &Value) -> BTreeMap<String, Value> {
+fn collect_config_options(config: &Value) -> (BTreeMap<String, Value>, Vec<String>) {
     let docs = config.as_array().or_else(|| config["data"].as_array());
     let mut merged: BTreeMap<String, Value> = BTreeMap::new();
+    let mut web_frame_allow_list: Vec<String> = Vec::new();
     for entry in docs.into_iter().flatten() {
         let info = if entry["type"] == "document" { &entry["info"] } else { entry };
         extract_plugin_options(info, &mut merged);
+        // The server strips `webFrame` from project and remote documents (only global/local user config carries it);
+        // the last document that names it wins, as config layers do.
+        if let Some(list) = info["webFrame"]["allowList"].as_array() {
+            web_frame_allow_list = list.iter().filter_map(Value::as_str).map(str::to_owned).collect();
+        } else if info["webFrame"].is_object() {
+            web_frame_allow_list.clear();
+        }
     }
-    merged
+    (merged, web_frame_allow_list)
+}
+
+/// Origins (optionally with a path prefix) plugins may load in `ui.webFrame`, from the cached global
+/// `webFrame.allowList`. Empty when unset: nothing is allowed by default.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub fn web_frame_allow_list() -> Vec<String> {
+    SERVER_OPTIONS
+        .get()
+        .map(|store| {
+            store
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .web_frame_allow_list
+                .clone()
+        })
+        .unwrap_or_default()
 }
 
 /// Extracts per-plugin options from `/api/config` documents (called when config loads).
@@ -412,11 +437,12 @@ pub fn update_from_config(config: &Value) {
 /// Extracts per-plugin options from `/api/config` documents and tags them with `content_id`
 /// so subsequent server switches can detect when process-global plugin options match.
 pub fn update_from_config_cached(content_id: u64, config: &Value) {
-    let merged = collect_config_options(config);
+    let (merged, web_frame_allow_list) = collect_config_options(config);
     let store = SERVER_OPTIONS.get_or_init(|| Mutex::new(ServerOptions::default()));
     let mut guard = store.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     guard.content_id = content_id;
     guard.values = merged;
+    guard.web_frame_allow_list = web_frame_allow_list;
 }
 
 /// Whether cached server plugin options already reflect `content_id`.
@@ -441,17 +467,19 @@ pub fn update_from_config_str(content_id: u64, raw: &str) {
         if content_id != 0 && guard.content_id == content_id {
             return;
         }
-        if !raw.contains("plugin") && !raw.contains("\\u") {
+        if !raw.contains("plugin") && !raw.contains("webFrame") && !raw.contains("\\u") {
             guard.values.clear();
+            guard.web_frame_allow_list.clear();
             guard.content_id = content_id;
             return;
         }
     }
-    let merged = serde_json::from_str::<Value>(raw)
+    let (merged, web_frame_allow_list) = serde_json::from_str::<Value>(raw)
         .map(|val| collect_config_options(&val))
         .unwrap_or_default();
     let mut guard = store.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     guard.values = merged;
+    guard.web_frame_allow_list = web_frame_allow_list;
     guard.content_id = content_id;
 }
 

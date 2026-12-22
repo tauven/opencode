@@ -274,6 +274,8 @@ impl<'a> JsonScanner<'a> {
         self.read_object(depth, |sc, k, d| {
             if k == "model" {
                 obj.model = sc.read_opt_non_null_value(d)?;
+            } else if k == "webFrame" {
+                obj.web_frame = sc.read_opt_non_null_value(d)?;
             } else if let Some(idx) = PLUGIN_KEYS.iter().position(|&pk| pk == k) {
                 obj.plugins[idx] = sc.read_opt_non_null_value(d)?;
             } else {
@@ -290,6 +292,7 @@ impl<'a> JsonScanner<'a> {
         self.read_array(depth, |sc, d| {
             let mut kind: Option<Cow<'a, str>> = None;
             let mut info: Option<RawConfigObj> = None;
+            let mut top_web_frame: Option<Value> = None;
             let mut top_plugins: [Option<Value>; 4] = Default::default();
             if !sc.read_opt_object(d, |sc, k, fd| {
                 if k == "type" {
@@ -297,6 +300,8 @@ impl<'a> JsonScanner<'a> {
                 } else if k == "info" {
                     sc.skip_ws();
                     info = if sc.peek() == Some(b'{') { Some(sc.read_config_obj(fd)?) } else { sc.skip_value(fd)?; None };
+                } else if k == "webFrame" {
+                    top_web_frame = sc.read_opt_non_null_value(fd)?;
                 } else if let Some(idx) = PLUGIN_KEYS.iter().position(|&pk| pk == k) {
                     top_plugins[idx] = sc.read_opt_non_null_value(fd)?;
                 } else {
@@ -311,7 +316,7 @@ impl<'a> JsonScanner<'a> {
                 let Some(info) = info else { return Ok(()) };
                 info
             } else {
-                RawConfigObj { model: None, plugins: top_plugins }
+                RawConfigObj { model: None, web_frame: top_web_frame, plugins: top_plugins }
             };
             write_slim_config_item(&mut arr, is_doc, &kept).map_err(json_err)
         })?;

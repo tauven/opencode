@@ -138,12 +138,12 @@ fn parse_saved_catalog(raw: &str) -> Option<SavedCatalog<'_>> {
     Some(payload)
 }
 
-/// Streams a saved `/api/config` slice without building a `Value` DOM to detect decoded plugin
-/// option keys (`plugin_options`, `pluginOptions`, `plugin`, `plugins`), including `\uXXXX`-escaped
-/// keys, matching `app_meta::update_from_config`.
+/// Streams a saved `/api/config` slice without building a `Value` DOM to detect decoded keys
+/// `app_meta::update_from_config` reads (`webFrame`, `plugin_options`, `pluginOptions`, `plugin`,
+/// `plugins`), including `\uXXXX`-escaped keys.
 fn config_has_plugin_options(raw: &str) -> bool {
     fn is_plugin_key(k: &str) -> bool {
-        matches!(k, "plugin_options" | "pluginOptions" | "plugin" | "plugins")
+        matches!(k, "webFrame" | "plugin_options" | "pluginOptions" | "plugin" | "plugins")
     }
 
     struct DocScan(bool);

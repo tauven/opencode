@@ -11,8 +11,9 @@
 //! `Providers`, `Models`, and `Agents` are additionally slimmed in fixed key order to the exact
 //! field subset read by `crates/opencode-pickers/src/parse_stream.rs`
 //! (`parse_providers_str`, `parse_models_stream`, `parse_agents_str`). `Config` keeps only `model`
-//! (for `parse_config_str`) and `plugin_options`/`pluginOptions`/`plugin`/`plugins` (with
-//! `preserve_order` key order intact for `app_meta::update_from_config_str`). `Integrations` is never projected onto `Pickers` (it is parsed
+//! (for `parse_config_str`), `webFrame` (for the host's `ui.webFrame` allow list) and
+//! `plugin_options`/`pluginOptions`/`plugin`/`plugins` (with `preserve_order` key order intact for
+//! `app_meta::update_from_config_str`). `Integrations` is never projected onto `Pickers` (it is parsed
 //! directly into `Catalogs`), so it stores only a `content_id` marker with zero retained bytes.
 
 mod model;
@@ -341,10 +342,11 @@ pub(crate) struct RawAgent<'a> {
     pub(crate) model_variant: Option<&'a str>,
 }
 
-/// Shared slim-config entry fields (`model` + `PLUGIN_KEYS` with `preserve_order` intact).
+/// Shared slim-config entry fields (`model` + `webFrame` + `PLUGIN_KEYS` with `preserve_order` intact).
 #[derive(Default)]
 pub(crate) struct RawConfigObj {
     pub(crate) model: Option<Value>,
+    pub(crate) web_frame: Option<Value>,
     pub(crate) plugins: [Option<Value>; 4],
 }
 
@@ -370,12 +372,13 @@ fn encode_payload(list: PickerList, raw: &Value) -> Vec<u8> {
 }
 
 pub(crate) fn write_slim_config_item(arr: &mut ArrWriter<'_>, is_doc: bool, kept: &RawConfigObj) -> JsonResult {
-    if kept.model.is_none() && kept.plugins.iter().all(Option::is_none) {
+    if kept.model.is_none() && kept.web_frame.is_none() && kept.plugins.iter().all(Option::is_none) {
         return Ok(());
     }
     let write_kept = |buf: &mut Vec<u8>| {
         write_obj(buf, |o| {
             o.opt_value("model", kept.model.as_ref())?;
+            o.opt_value("webFrame", kept.web_frame.as_ref())?;
             PLUGIN_KEYS.iter().zip(&kept.plugins).try_for_each(|(k, v)| o.opt_value(k, v.as_ref()))
         })
     };
@@ -392,8 +395,9 @@ pub(crate) fn write_slim_config_item(arr: &mut ArrWriter<'_>, is_doc: bool, kept
 }
 
 /// Keeps only the fields read by `parse_config_value` (`type == "document"` -> `info.model`) and
-/// `app_meta::update_from_config` (`plugin_options`, `pluginOptions`, `plugin`, `plugins`),
-/// preserving key insertion order inside plugin option values (`serde_json` `preserve_order`).
+/// `app_meta::update_from_config` (`webFrame`, `plugin_options`, `pluginOptions`, `plugin`,
+/// `plugins`), preserving key insertion order inside plugin option values (`serde_json`
+/// `preserve_order`).
 fn write_slim_config(raw: &Value, out: &mut Vec<u8>) -> JsonResult {
     let Some(items) = raw.as_array() else {
         return serde_json::to_writer(out, raw);
@@ -405,6 +409,7 @@ fn write_slim_config(raw: &Value, out: &mut Vec<u8>) -> JsonResult {
         let Some(obj) = src.as_object() else { continue };
         let kept = RawConfigObj {
             model: is_doc.then(|| obj.get("model").filter(|v| !v.is_null()).cloned()).flatten(),
+            web_frame: is_doc.then(|| obj.get("webFrame").filter(|v| !v.is_null()).cloned()).flatten(),
             plugins: PLUGIN_KEYS.map(|k| obj.get(k).filter(|v| !v.is_null()).cloned()),
         };
         write_slim_config_item(&mut arr, is_doc, &kept)?;

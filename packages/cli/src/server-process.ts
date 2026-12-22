@@ -23,8 +23,8 @@ import { parse, type ParseError } from "jsonc-parser"
 import fs from "node:fs"
 import path from "node:path"
 
-/** Global-only `webFrame.allowList`: http(s) addresses without credentials, as CSP `frame-src` sources. */
-function frameSources(entry: string): string[] {
+/** One global `webFrame.allowList` entry as CSP `frame-src` sources (http(s), no credentials). */
+function cspFrameSources(entry: string): string[] {
   const trimmed = entry.trim()
   if (!/^https?:\/\/[^\s;]+$/i.test(trimmed)) return []
   try {
@@ -40,7 +40,7 @@ function frameSources(entry: string): string[] {
   }
 }
 
-function globalWebFrameOrigins(configDir: string): string[] {
+function globalCspFrameSources(configDir: string): string[] {
   // Global config only: opencode.json then opencode.jsonc (which wins), then an explicit OPENCODE_CONFIG file.
   const files = [
     path.join(configDir, "opencode.json"),
@@ -62,7 +62,7 @@ function globalWebFrameOrigins(configDir: string): string[] {
     const list = doc.webFrame.allowList
     allowList = Array.isArray(list) ? list.filter((value): value is string => typeof value === "string") : []
   }
-  return [...new Set(allowList.flatMap(frameSources))]
+  return [...new Set(allowList.flatMap(cspFrameSources))]
 }
 
 export type Mode = "default" | "service" | "stdio"
@@ -142,7 +142,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             : randomBytes(32).toString("base64url")
       if (!password) return yield* Effect.fail(new Error("Missing server password"))
       const instanceID = randomUUID()
-      const transform = yield* WebUi.handler({ frameOrigins: globalWebFrameOrigins(global.config) })
+      const transform = yield* WebUi.handler({ cspFrameSources: globalCspFrameSources(global.config) })
       const remote = { urls: [] as ReadonlyArray<string> }
       const launch = start(
         {

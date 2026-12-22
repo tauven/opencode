@@ -16,18 +16,17 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
         return Err("ui.webFrame src must be an http or https URL".into());
     }
     let title = a.string("title").unwrap_or("").to_owned();
-    // A render for the same plugin and key reuses its live iframe.
+    // Same plugin, surface and key reuse the live iframe; matching `ui.splitPane` and `ui.dropZone`.
     let frame_key = a.string("key").map(str::to_owned).unwrap_or_else(|| src.clone());
     let plugin = cx::rendering().map(|id| id.to_string()).unwrap_or_default();
-    let state_key = format!("{plugin}\0{frame_key}");
+    let state_key = crate::plugin_host::ui::tooltip::with_current_surface(|surface| {
+        [&plugin, ":", surface, ":", frame_key.as_str()].concat()
+    });
 
     #[cfg(target_arch = "wasm32")]
     {
         let allow_list = crate::plugin_host::services::app_meta::web_frame_allow_list();
-        let own_origin = web_sys::window()
-            .and_then(|window| window.location().href().ok())
-            .and_then(|href| parse_url(&href));
-        if !allow_list_permits(&src, &allow_list, own_origin.as_ref()) {
+        if !allow_list_permits(&src, &allow_list, &own_origins()) {
             return Ok(notice(a, "This address is not allowed."));
         }
         web::frame(&src, &title, state_key)
@@ -62,13 +61,27 @@ fn same_origin(a: &url::Url, b: &url::Url) -> bool {
         && a.port_or_known_default() == b.port_or_known_default()
 }
 
-/// Same origin and optional path prefix; the app's own origin never matches.
+/// The page's origin and the connected opencode server's origin, which no frame may load.
+#[cfg(target_arch = "wasm32")]
+fn own_origins() -> Vec<url::Url> {
+    let page = web_sys::window()
+        .and_then(|window| window.location().href().ok())
+        .and_then(|href| parse_url(&href));
+    let server = cx::with_app(|app| match &*app.source {
+        crate::Source::Live { server, .. } => parse_url(&server.base),
+        crate::Source::Fixture => None,
+    })
+    .flatten();
+    page.into_iter().chain(server).collect()
+}
+
+/// Same origin and optional path prefix; the app's own origins never match.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-fn allow_list_permits(src: &str, allow_list: &[String], own_origin: Option<&url::Url>) -> bool {
+fn allow_list_permits(src: &str, allow_list: &[String], own_origins: &[url::Url]) -> bool {
     let Some(src) = parse_url(src) else {
         return false;
     };
-    if own_origin.is_some_and(|own| same_origin(own, &src)) {
+    if own_origins.iter().any(|own| same_origin(own, &src)) {
         return false;
     }
     allow_list.iter().any(|entry| {

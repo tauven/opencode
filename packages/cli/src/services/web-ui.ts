@@ -8,7 +8,7 @@ export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
   readonly assets?: AssetMap
   readonly brotli?: BrotliMap
   readonly immutable?: boolean
-  readonly cspFrameSources?: readonly string[]
+  readonly cspFrameSources?: () => Effect.Effect<readonly string[]>
 }) {
   const fileSystem = yield* FileSystem.FileSystem
   const assets = options?.assets
@@ -35,6 +35,7 @@ export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
         return yield* api.pipe(
           Effect.catchIf(isRouteNotFound, () => Effect.succeed(HttpServerResponse.empty({ status: 404 }))),
         )
+      const frameSources = options?.cspFrameSources ? yield* options.cspFrameSources() : []
       return yield* assets.pipe(
         Effect.flatMap((loaded) =>
           serveUI(
@@ -43,7 +44,7 @@ export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
             loaded.files,
             loaded.brotli,
             loaded.immutable ? etags : undefined,
-            options?.cspFrameSources ?? [],
+            frameSources,
           ),
         ),
       )

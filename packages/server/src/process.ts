@@ -3,6 +3,10 @@ export * as ServerProcess from "./process"
 import { NodeHttpServer } from "@effect/platform-node"
 import { NodeHttpCompression, NodeStream } from "@effect/platform-node-shared"
 import { BrowserTunnelGateway } from "@opencode/core/experimental/browser-tunnel"
+import { Config } from "@opencode/core/config"
+import { Location } from "@opencode/core/location"
+import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { AbsolutePath } from "@opencode/core/schema"
 import { Bus } from "@opencode/core/bus"
 import { SessionRestart } from "@opencode/core/session/execution/restart"
 import { Automation } from "@opencode/core/automation"
@@ -215,9 +219,16 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     yield* Ref.set(application, Option.some(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()))
     yield* status.ready
     const bus = Context.get(context, Bus.Service)
+    const locations = Context.get(context, LocationServiceMap.Service)
+    const globalConfig = Context.get(context, Global.Service).config
+    const configEntries = Config.Service.use((config) => config.entries()).pipe(
+      Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(globalConfig) }))),
+      Effect.orDie,
+    )
     return {
       address: bound.http.address,
       shutdown: shutdown.await,
+      configEntries,
       /** Why managed policy turns off remote access, if it does. */
       remoteAccessDenied: yield* RemoteAccess.make.pipe(Effect.provide(context)),
       updateAvailable: (version: string) =>

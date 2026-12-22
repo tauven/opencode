@@ -19,11 +19,10 @@ import { ServiceRegistration } from "./services/service-registration"
 import { RemoteTunnel } from "./services/remote-tunnel"
 import { WebUi } from "./services/web-ui"
 import { databasePath } from "./database-path"
-import { parse, type ParseError } from "jsonc-parser"
-import fs from "node:fs"
-import path from "node:path"
+import { Config } from "@opencode/core/config"
+import type { Entry } from "@opencode/schema/config"
 
-function cspFrameSources(entry: string): string[] {
+function cspSourcesForEntry(entry: string): string[] {
   const trimmed = entry.trim()
   if (!/^https?:\/\/[^\s;]+$/i.test(trimmed)) return []
   try {
@@ -39,29 +38,9 @@ function cspFrameSources(entry: string): string[] {
   }
 }
 
-function globalCspFrameSources(configDir: string): string[] {
-  // Later files win: opencode.jsonc over opencode.json, and an explicit OPENCODE_CONFIG over both.
-  const files = [
-    path.join(configDir, "opencode.json"),
-    path.join(configDir, "opencode.jsonc"),
-    process.env.OPENCODE_CONFIG,
-  ].filter((file): file is string => !!file)
-  let allowList: string[] = []
-  for (const file of files) {
-    let text: string
-    try {
-      text = fs.readFileSync(file, "utf8")
-    } catch {
-      continue
-    }
-    const errors: ParseError[] = []
-    const doc = parse(text, errors, { allowTrailingComma: true }) as { webFrame?: { allowList?: unknown } } | undefined
-    if (errors.length || !doc || typeof doc !== "object") continue
-    if (doc.webFrame === undefined) continue
-    const list = doc.webFrame.allowList
-    allowList = Array.isArray(list) ? list.filter((value): value is string => typeof value === "string") : []
-  }
-  return [...new Set(allowList.flatMap(cspFrameSources))]
+function cspFrameSources(entries: readonly Entry[]): string[] {
+  const allowList = Config.latest(entries, "webFrame")?.allowList ?? []
+  return [...new Set(allowList.flatMap(cspSourcesForEntry))]
 }
 
 export type Mode = "default" | "service" | "stdio"
@@ -141,7 +120,8 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             : randomBytes(32).toString("base64url")
       if (!password) return yield* Effect.fail(new Error("Missing server password"))
       const instanceID = randomUUID()
-      const transform = yield* WebUi.handler({ cspFrameSources: globalCspFrameSources(global.config) })
+      let frameSources: Effect.Effect<readonly string[]> = Effect.succeed([])
+      const transform = yield* WebUi.handler({ cspFrameSources: () => frameSources })
       const remote = { urls: [] as ReadonlyArray<string> }
       const launch = start(
         {
@@ -253,6 +233,7 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         }),
       )
       if (server === undefined) return
+      frameSources = yield* Effect.cached(server.configEntries.pipe(Effect.map(cspFrameSources)))
       if (registrationFile !== undefined && config.remote !== undefined && NetAddress.isInetAddress(server.address)) {
         const bound = NetAddress.formatIp(server.address.address)
         // A wildcard bind also listens on loopback, which is all the tunnel needs to reach.

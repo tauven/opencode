@@ -117,6 +117,14 @@ describe("ConfigNormalize", () => {
     expect(Duration.toMillis(info.warming.duration ?? Duration.zero)).toBe(1_800_000)
   })
 
+  test("keeps webFrame.allowList", () => {
+    const allowList = ["http://127.0.0.1:5000/preview/", "https://example.com/"]
+    const result = normalized({ webFrame: { allowList } })
+    expect(result.diagnostics).toEqual([])
+    expect(result.encoded.webFrame).toEqual({ allowList })
+    expect(decoded({ webFrame: { allowList } }).webFrame?.allowList).toEqual(allowList)
+  })
+
   test("preserves arbitrary JSON-round-tripped native configuration", () => {
     const result = Effect.runSync(
       Arbitrary.checkEffect(

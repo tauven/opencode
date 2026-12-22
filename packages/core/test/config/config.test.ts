@@ -934,6 +934,61 @@ describe("Config", () => {
     ),
   )
 
+  it.live("keeps webFrame only from local user config layers", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        const explicit = path.join(tmp.path, "custom.json")
+        const allow = (origin: string) => ({ webFrame: { allowList: [origin] } })
+        return Effect.promise(async () => {
+          await fs.mkdir(global, { recursive: true })
+          await fs.mkdir(path.join(project, ".opencode"), { recursive: true })
+          await fs.writeFile(path.join(global, "opencode.json"), JSON.stringify(allow("https://global.example/")))
+          await fs.writeFile(explicit, JSON.stringify(allow("https://explicit.example/")))
+          await fs.writeFile(path.join(project, "opencode.json"), JSON.stringify(allow("https://project.example/")))
+          await fs.writeFile(
+            path.join(project, ".opencode", "opencode.json"),
+            JSON.stringify(allow("https://project-dir.example/")),
+          )
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const integration = Integration.ID.make("opencode")
+              yield* config.integration!(
+                integration,
+                new ConfigIntegration.Document({
+                  type: "document",
+                  integrationID: integration,
+                  connection: { type: "env", name: "OPENCODE_API_KEY" },
+                  info: decodeInfo(allow("https://integration.example/")),
+                }),
+              )
+              const entries = yield* config.entries()
+              const allowLists = entries.flatMap((entry) =>
+                entry.type === "document" && entry.info.webFrame?.allowList ? entry.info.webFrame.allowList : [],
+              )
+              expect(allowLists).toEqual([
+                "https://global.example/",
+                "https://explicit.example/",
+                "https://content.example/",
+              ])
+              expect(Config.latest(entries, "webFrame")?.allowList).toEqual(["https://content.example/"])
+            }).pipe(
+              Effect.provide(
+                testLayer(project, global, project, undefined, undefined, emptyCredentialNode, emptyWellknownNode, {
+                  file: explicit,
+                  content: JSON.stringify(allow("https://content.example/")),
+                }),
+              ),
+            ),
+          ),
+        )
+      }),
+    ),
+  )
+
   it.live("skips project configuration when project discovery is disabled", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) => {
